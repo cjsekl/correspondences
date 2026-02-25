@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Correspondences</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #fff;
+      font-family: Georgia, 'Times New Roman', serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: normal;
+      letter-spacing: 0.12em;
+      color: #000;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #midi-status {
+      color: #aaa;
+      font: 11px monospace;
+    }
+
+    #fullscreen-btn {
+      background: none;
+      border: 1px solid #ccc;
+      padding: 4px 12px;
+      font: 11px monospace;
+      color: #666;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+    }
+    #fullscreen-btn:hover {
+      border-color: #999;
+      color: #000;
+    }
+
+    #sketch-container {
+      width: 50%;
+      height: 50%;
+      margin: auto;
+      overflow: hidden;
+    }
+
+    #sketch-container canvas {
+      display: block;
+    }
+
+    /* Fullscreen mode: hide header, black background, sketch stays same size */
+    body.fullscreen { background: #fff; }
+    body.fullscreen header { display: none; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <script src="midi.js"></script>
+  <script src="folds.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Correspondences</h1>
+    <div class="header-controls">
+      <span id="midi-status">click to start MIDI</span>
+      <button id="fullscreen-btn">full screen</button>
+    </div>
+  </header>
+  <div id="sketch-container"></div>
+  <script>
+    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+      let el = document.documentElement;
+      if (!document.fullscreenElement) {
+        el.requestFullscreen().then(() => {
+          document.body.classList.add('fullscreen');
+          sizeToContainer();
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        document.body.classList.remove('fullscreen');
+        sizeToContainer();
+      }
+    });
+  </script>
+</body>
+</html>

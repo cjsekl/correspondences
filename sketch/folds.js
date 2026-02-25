@@ -1,0 +1,159 @@
+// Folds — noise-displaced line field with moiré interference
+//
+// Reads MIDI CC from the global `cc` array (see midi.js).
+
+let noiseTime = 0;
+let lastCC42 = 0;
+let lastCC43 = 0;
+let frozen = false;
+let lastCC39 = 0;
+let smoothFold = 0;
+let seedApplied = false;
+let smoothSpeed = 0.002;
+let smoothRoughness = 0.1;
+let smoothCoupling = 0.0;
+let smoothFold1 = 10;
+let smoothFold2 = 15;
+let smoothStroke = 0.2;
+
+function snap(current, target, k) {
+  let v = current + (target - current) * k;
+  return Math.abs(v - target) < 0.0001 ? target : v;
+}
+let passMode = 0;  // 0=both, 1=pass1 only, 2=pass2 only
+
+let appliedRoughness = -1;
+let lastCC37 = 0;
+const LINE_SPACING = 3;
+const X_STEP = 2;
+const MARGIN = 50;
+
+function setup() {
+  let canvas = createCanvas(100, 100);
+  canvas.parent('sketch-container');
+  noiseSeed(42);
+  sizeToContainer();
+  initMIDI();
+}
+
+function sizeToContainer() {
+  let container = document.getElementById('sketch-container');
+  resizeCanvas(container.offsetWidth, container.offsetHeight);
+}
+
+function windowResized() {
+  sizeToContainer();
+}
+
+function draw() {
+  // Apply unique noise seed from card ID (CC 44-48), once all 5 received
+  if (midiConnected && !seedApplied &&
+      (cc[44] | cc[45] | cc[46] | cc[47] | cc[48]) > 0) {
+    let seed = cc[44] | (cc[45] << 7) | (cc[46] << 14) | (cc[47] << 21) | (cc[48] << 28);
+    noiseSeed(seed);
+    seedApplied = true;
+  }
+
+  let k = 0.05;
+  smoothFold1 = snap(smoothFold1, midiConnected ? map(cc[36], 0, 127, 2, 30) : 10, k);
+  smoothFold2 = snap(smoothFold2, midiConnected ? map(cc[35], 0, 127, 2, 30) : 15, k);
+  smoothRoughness = snap(smoothRoughness, midiConnected ? map(cc[40], 0, 127, 0.1, 0.7) : 0.1, 0.3);
+  smoothCoupling = snap(smoothCoupling, midiConnected ? map(cc[41], 0, 127, 0.0, 1.0) : 0.0, k);
+  smoothSpeed = snap(smoothSpeed, midiConnected ? (cc[34] < 2 ? 0 : map(cc[34], 2, 127, 0.0, 0.01)) : 0.002, k);
+  smoothStroke = snap(smoothStroke, midiConnected ? map(cc[38], 0, 127, 0.2, 2.0) : 0.2, k);
+  let fold1 = smoothFold1;
+  let fold2 = smoothFold2;
+  let roughness = smoothRoughness;
+  let coupling = smoothCoupling;
+  let speed = smoothSpeed;
+  // Envelope accumulates fold boost — each hit adds, slow decay between hits
+  if (midiConnected) {
+    let rise = cc[39] - lastCC39;
+    if (rise > 0) smoothFold += rise * 0.15;
+    lastCC39 = cc[39];
+  }
+  smoothFold *= 0.99;
+  if (smoothFold < 0.01) smoothFold = 0;
+  fold1 += smoothFold;
+  fold2 += smoothFold;
+  let scl = 0.003;
+  let amp = 80;
+
+  // Noise time jump from pulse input (CC 42)
+  if (midiConnected) {
+    let rise = cc[42] - lastCC42;
+    if (rise > 0) noiseTime += rise * 0.02;
+    lastCC42 = cc[42];
+  }
+  let strokeW = smoothStroke;
+  // Switch down (CC 37 drops to 0) toggles pass mode: both → pass1 → pass2 → both...
+  if (midiConnected) {
+    let drop = lastCC37 - cc[37];
+    if (drop > 30) passMode = (passMode + 1) % 3;
+    lastCC37 = cc[37];
+  }
+  let showPass1 = !midiConnected || passMode < 2;   // both (0) or pass1 (1)
+  let showPass2 = !midiConnected || passMode !== 1;  // both (0) or pass2 (2)
+
+  // Pulse In 2 toggles freeze on each pulse
+  if (midiConnected) {
+    let rise = cc[43] - lastCC43;
+    if (rise > 0) frozen = !frozen;
+    lastCC43 = cc[43];
+  }
+
+  if (roughness !== appliedRoughness) { noiseDetail(6, roughness); appliedRoughness = roughness; }
+  if (!frozen) noiseTime += speed;
+
+  let w = width - MARGIN * 2;
+  let h = height - MARGIN * 2;
+  let rows = Math.ceil(h / LINE_SPACING);
+  let cols = Math.ceil(w / X_STEP);
+
+  background(255);
+  stroke(0);
+  strokeWeight(strokeW);
+
+  // Precompute displacement grids (shared by both passes)
+  let xDisp = new Array(rows);
+  let yDisp = new Array(rows);
+  for (let jr = 0; jr < rows; jr++) {
+    xDisp[jr] = new Float32Array(cols);
+    yDisp[jr] = new Float32Array(cols);
+    let jy = jr * LINE_SPACING;
+    for (let ic = 0; ic < cols; ic++) {
+      let n = noise(ic * X_STEP * scl, jy * scl, noiseTime) * 2 - 1;
+      xDisp[jr][ic] = n * amp * sin(10 + n * fold2);
+      yDisp[jr][ic] = n * amp * cos(10 + n * fold1);
+    }
+  }
+
+  let ctx = drawingContext;
+
+  // Pass 1: full noise displacement on both axes
+  if (showPass1) {
+    ctx.beginPath();
+    for (let jr = 0; jr < rows; jr++) {
+      let jy = jr * LINE_SPACING + MARGIN;
+      ctx.moveTo(xDisp[jr][0] + MARGIN, jy + yDisp[jr][0]);
+      for (let ic = 1; ic < cols; ic++) {
+        ctx.lineTo(ic * X_STEP + xDisp[jr][ic] + MARGIN, jy + yDisp[jr][ic]);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // Pass 2: noise x-displacement, coupled y-displacement (creates moiré with pass 1)
+  if (showPass2) {
+    let yConst = amp * cos(10 + fold1);
+    ctx.beginPath();
+    for (let jr = 0; jr < rows; jr++) {
+      let jy = jr * LINE_SPACING + MARGIN;
+      ctx.moveTo(xDisp[jr][0] + MARGIN, jy + yConst + coupling * (yDisp[jr][0] - yConst));
+      for (let ic = 1; ic < cols; ic++) {
+        ctx.lineTo(ic * X_STEP + xDisp[jr][ic] + MARGIN, jy + yConst + coupling * (yDisp[jr][ic] - yConst));
+      }
+    }
+    ctx.stroke();
+  }
+}

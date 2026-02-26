@@ -2,7 +2,10 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Correspondences</title>
+  <title>correspondences</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -16,23 +19,48 @@
 
     header {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
       padding: 16px 24px;
       flex-shrink: 0;
+      gap: 8px;
     }
 
     header h1 {
+      font-family: 'Alegreya', Georgia, serif;
       font-size: 18px;
       font-weight: normal;
       letter-spacing: 0.12em;
       color: #000;
     }
 
-    .header-controls {
-      display: flex;
-      align-items: center;
-      gap: 16px;
+    .poem {
+      font-family: 'Alegreya', Georgia, serif;
+      font-size: 14px;
+      font-style: italic;
+      color: #444;
+      text-align: center;
+      line-height: 1.6;
+      border: none;
+      padding: 0;
+    }
+
+    .poem .attribution {
+      font-style: normal;
+      font-size: 12px;
+      color: #888;
+    }
+
+    .intro {
+      font-family: 'Alegreya', Georgia, serif;
+      font-size: 16px;
+      color: #444;
+      max-width: 720px;
+      margin: 0 auto;
+      text-align: center;
+      line-height: 1.5;
+      flex-shrink: 0;
+      padding: 0 24px 16px;
     }
 
     #midi-status {
@@ -41,23 +69,31 @@
     }
 
     #fullscreen-btn {
+      position: absolute;
+      right: 30px;
       background: none;
-      border: 1px solid #ccc;
-      padding: 4px 12px;
-      font: 11px monospace;
-      color: #666;
+      border: none;
+      padding: 4px;
       cursor: pointer;
-      letter-spacing: 0.05em;
+      opacity: 0.3;
+      display: flex;
+      align-items: center;
     }
     #fullscreen-btn:hover {
-      border-color: #999;
-      color: #000;
+      opacity: 0.7;
+    }
+    #fullscreen-btn svg {
+      width: 14px;
+      height: 14px;
     }
 
     #sketch-container {
       width: 50%;
-      height: 50%;
-      margin: auto;
+      margin: 0 auto;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       overflow: hidden;
     }
 
@@ -68,6 +104,36 @@
     /* Fullscreen mode: hide header, black background, sketch stays same size */
     body.fullscreen { background: #fff; }
     body.fullscreen header { display: none; }
+    body.fullscreen .intro { display: none; }
+    body.fullscreen #fullscreen-btn { display: none; }
+    body.fullscreen .sketch-nav { display: none; }
+    body.fullscreen #sketch-container { flex: none; height: 50%; margin: auto; }
+
+    .sketch-nav {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      width: 50%;
+      margin: 0 auto;
+      padding: 8px 0;
+      flex-shrink: 0;
+      font-family: 'Alegreya', Georgia, serif;
+      font-size: 14px;
+      position: relative;
+    }
+
+    .sketch-nav a {
+      color: #888;
+      text-decoration: none;
+    }
+
+    .sketch-nav a:hover {
+      color: #000;
+    }
+
+    .sketch-nav a.active {
+      color: #000;
+    }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
   <script src="midi.js"></script>
@@ -76,12 +142,22 @@
 <body>
   <header>
     <h1>Correspondences</h1>
-    <div class="header-controls">
-      <span id="midi-status">click to start MIDI</span>
-      <button id="fullscreen-btn">full screen</button>
-    </div>
+    <blockquote class="poem">
+      <em>Like voices echoing in his senses from beyond<br>
+      Life's watery source, and which into one voice unite,<br>
+      Vast as the turning planet clothed in darkness and light,<br>
+      So do all sounds and hues and fragrances correspond.</em><br>
+      <span class="attribution">— from Correspondences by Charles Baudelaire</span>
+    </blockquote>
+    <span id="midi-status">click to start MIDI</span>
   </header>
   <div id="sketch-container"></div>
+  <nav class="sketch-nav">
+    <a href="index.html" class="active">#1</a>
+    <a href="2.html">#2</a>
+    <button id="fullscreen-btn"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h5V0H0v6h1V1zm14 0h-5V0h6v6h-1V1zM1 15h5v1H0v-6h1v5zm14 0h-5v1h6v-6h-1v5z"/></svg></button>
+  </nav>
+  <p class="intro">Correspondences is an interactive art project that explores synaesthetic bridges between the senses.<br>CV and audio signals are translated to MIDI CC messages that control parameters in the sketches.<br>Not quite an audio visualizer, but a way to explore abstract connections between what you see and what you hear.</p>
   <script>
     document.getElementById('fullscreen-btn').addEventListener('click', () => {
       let el = document.documentElement;
